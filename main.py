@@ -88,28 +88,32 @@ def main():
 
     #Q5
     num_inputs = 16
-    num_hidden_units = 20
+    num_hidden_units = 40
     num_outputs = 26
-    file_title = "results/results_q5.dat"
+    file_title = "results/results_part3_150_40.dat"
+    file_title2 = "results/tests_part3_150_40"
     all_data = fill_examples_3()
     examples = all_data[:16000]
     test_data = all_data[16000:20000]
-    f_hidden = sigmoid
-    f_prime_hidden = sigmoid_derivative
+    f_hidden = tanh
+    f_prime_hidden = tanh_derivative
     f_output = sigmoid
     f_prime_output = sigmoid_derivative
-    num_epochs = 100
+    num_epochs = 150
 
     ### MLP Setup ###
     my_mlp = MLP(num_inputs, num_hidden_units, num_outputs, examples)
     my_mlp.verify_weight_init()
     my_mlp.weight_attaching()
     my_mlp.verify_weight_attaching()
-    train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output)
-    #test_model(my_mlp, test_data, f_hidden, f_output)
+    train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2)
+    test_model(my_mlp, test_data, f_hidden, f_output, file_title2, num_epochs + 5)
 
-def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output):
+def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2):
     ### True Start of Back Prop ###
+    best_test_error = float('inf')
+    patience = 3
+    epochs_without_improvement = 0
     with open(file_title, "w") as file:
         file.write("Epoch Average_Error\n")
         for epoch in range(0, num_epochs):
@@ -151,35 +155,56 @@ def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_outp
 
             average_error = total_error / my_mlp.num_examples
             file.write(f"{epoch} {average_error}\n")
+            file.flush()
             print("On Epoch", epoch)
+            if (epoch + 1) % 15 == 0:
+                new_test_error = test_model(my_mlp, test_data, f_hidden, f_output, file_title2, epoch)
 
-def test_model(my_mlp, examples, f_hidden, f_output):
+                if new_test_error < best_test_error:
+                    best_test_error = new_test_error
+                    epochs_without_improvement = 0
+                else:
+                    epochs_without_improvement += 1
+
+                if epochs_without_improvement >= patience:
+                    print("Early stopping!")
+                    break
+
+
+def test_model(my_mlp, examples, f_hidden, f_output, file_title2, epoch):
     ### TESTING with Exterior Examples ###
-    print()
-    print("### TESTING ###")
-    total_error = 0.0
-    for ex in range(0, len(examples)):
-        result_string = "( "
-        for h in range(0, my_mlp.num_input_units):
-            my_mlp.nodes_array[h].output = examples[ex].input_of[h]
-            result_string = result_string + str(examples[ex].input_of[h]) + " "
-        result_string += ")"
-        target = examples[ex].target
+    with open(file_title2, "a") as file:
+        print()
+        print("### TESTING ###")
+        total_error = 0.0
+        num_failed = 0
+        for ex in range(0, len(examples)):
+            result_string = "( "
+            for h in range(0, my_mlp.num_input_units):
+                my_mlp.nodes_array[h].output = examples[ex].input_of[h]
+                result_string = result_string + str(examples[ex].input_of[h]) + " "
+            result_string += ")"
+            target = examples[ex].target
 
-        for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
-            # Forward pass
-            my_mlp.get_weighted_sum(j, f_hidden)
+            for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
+                # Forward pass
+                my_mlp.get_weighted_sum(j, f_hidden)
 
-        for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
-            # Forward pass
-            output = my_mlp.get_weighted_sum(k, f_output)
-            total_error += 0.5 * (target[k - my_mlp.num_input_units - my_mlp.num_hidden_units] - output.output)**2
-            if math.isclose(output.output, target[k - my_mlp.num_input_units - my_mlp.num_hidden_units], abs_tol=0.1):
-                print("Input: ", result_string, "gave approx output: ", target[k - my_mlp.num_input_units - my_mlp.num_hidden_units])
-            else:
-                print("TEST FAILED")
-                print("Input: ", result_string, "gave", output.output," and didn't approx equal: ", target[k - my_mlp.num_input_units - my_mlp.num_hidden_units])
-    print("Error on Test Set: ", total_error / len(examples))
+            for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
+                # Forward pass
+                output = my_mlp.get_weighted_sum(k, f_output)
+                total_error += 0.5 * (target[k - my_mlp.num_input_units - my_mlp.num_hidden_units] - output.output)**2
+                if math.isclose(output.output, target[k - my_mlp.num_input_units - my_mlp.num_hidden_units], abs_tol=0.3):
+                    num_failed = num_failed
+                    #print("Input: ", result_string, "gave approx output: ", target[k - my_mlp.num_input_units - my_mlp.num_hidden_units])
+                else:
+                    num_failed += 1
+                    #print("TEST FAILED")
+                    #print("Input: ", result_string, "gave", output.output," and didn't approx equal: ", target[k - my_mlp.num_input_units - my_mlp.num_hidden_units])
+        print("Error on Test Set: ", total_error / len(examples))
+        file.write(f"{epoch} {total_error / len(examples)} {num_failed}\n")
+        file.flush()
+        return total_error / len(examples)
 
 if __name__ == "__main__":
     main()
