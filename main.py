@@ -84,7 +84,7 @@ def main():
     test_data = examples
 
     # training parameters
-    num_epochs = 20000
+    num_epochs = 25000
     file_title = "results2/results_q1.dat"
     f_hidden = sigmoid
     f_prime_hidden = sigmoid_derivative
@@ -92,7 +92,7 @@ def main():
     f_prime_output = sigmoid_derivative
     file_title2 = "results2/results_test_q1.dat"
     error_function = mse
-    with_early_stopping = False
+    with_early_stopping = True
 
     #Q3
     # DEFINE MLP
@@ -112,7 +112,7 @@ def main():
     #f_prime_output = linear_derivative
     #file_title2 = "results2/results_test_q2.dat"
     #error_function = mse
-    #with_early_stopping = False
+    #with_early_stopping = True
 
     #Q5 - sigmoid
     # DEFINE MLP
