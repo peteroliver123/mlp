@@ -85,12 +85,12 @@ def main():
 
     # training parameters
     num_epochs = 25000
-    file_title = "results2/results_q1.dat"
+    file_title = "results/results_q1.dat"
     f_hidden = sigmoid
     f_prime_hidden = sigmoid_derivative
     f_output = sigmoid
     f_prime_output = sigmoid_derivative
-    file_title2 = "results2/results_test_q1.dat"
+    file_title2 = "results/results_test_q1.dat"
     error_function = mse
     with_early_stopping = True
 
@@ -105,12 +105,12 @@ def main():
 
     ## training parameters
     #num_epochs = 2500
-    #file_title = "results2/results_q2.dat"
+    #file_title = "results/results_q2.dat"
     #f_hidden = tanh
     #f_prime_hidden = tanh_derivative
     #f_output = linear
     #f_prime_output = linear_derivative
-    #file_title2 = "results2/results_test_q2.dat"
+    #file_title2 = "results/results_test_q2.dat"
     #error_function = mse
     #with_early_stopping = True
 
@@ -125,12 +125,12 @@ def main():
 
     ## training parameters
     #num_epochs = 200
-    #file_title = "results2/results_part3_200_40.dat"
+    #file_title = "results/results_q3_sigmoid.dat"
     #f_hidden = tanh
     #f_prime_hidden = tanh_derivative
     #f_output = sigmoid
     #f_prime_output = sigmoid_derivative
-    #file_title2 = "results2/tests_part3_200_40"
+    #file_title2 = "results/results_test_q3_sigmoid.dat"
     #error_function = mse
     #with_early_stopping = True
 
@@ -144,12 +144,12 @@ def main():
 
     ## training parameters
     #num_epochs = 200
-    #file_title = "results2/softmax.dat"
+    #file_title = "results/results_q3_softmax.dat"
     #f_hidden = tanh
     #f_prime_hidden = tanh_derivative
     #f_output = sigmoid
     #f_prime_output = sigmoid_derivative
-    #file_title2 = "results2/tests_softmax.dat"
+    #file_title2 = "results/results_test_q3_softmax.dat"
     #error_function = softmax
     #with_early_stopping = True
 
