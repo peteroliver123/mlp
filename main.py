@@ -103,7 +103,7 @@ def main():
     #examples = all_data[:400]
     #test_data = all_data[400:500]
 
-    # training parameters
+    ## training parameters
     #num_epochs = 2500
     #file_title = "results2/results_q2.dat"
     #f_hidden = tanh
@@ -123,7 +123,7 @@ def main():
     #examples = all_data[:16000]
     #test_data = all_data[16000:20000]
 
-    # training parameters
+    ## training parameters
     #num_epochs = 200
     #file_title = "results2/results_part3_200_40.dat"
     #f_hidden = tanh
@@ -142,7 +142,7 @@ def main():
     #examples = all_data[:16000]
     #test_data = all_data[16000:20000]
 
-    #training parameters
+    ## training parameters
     #num_epochs = 200
     #file_title = "results2/softmax.dat"
     #f_hidden = tanh
@@ -192,7 +192,7 @@ def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_outp
                         my_mlp.deltas[k] = (target_value - my_mlp.outputs[k]) * f_prime_output(my_mlp.outputs[k])
 
                 if error_function == cross_entropy_error:
-                    probabilities = np.array(f_output(my_mlp.sum_of_weighted_inputs_array))
+                    probabilities = np.array(f_output(my_mlp.sum_of_weighted_inputs_array[my_mlp.num_input_units + my_mlp.num_hidden_units:my_mlp.total_nodes]))
                     total_error += cross_entropy_error(target, probabilities)
                     output_deltas = np.array(target) - probabilities
 
@@ -276,7 +276,7 @@ def test_model(my_mlp, f_hidden, f_output, file_title2, epoch, error_function):
                     elif not math.isclose(my_mlp.outputs[k], target_value, abs_tol=Constants.LIMIT_THREE):
                         num_failed_lim_3 += 1
             if error_function == cross_entropy_error:
-                probabilities = np.array(f_output(my_mlp.sum_of_weighted_inputs_array))
+                probabilities = np.array(f_output(my_mlp.sum_of_weighted_inputs_array[my_mlp.num_input_units + my_mlp.num_hidden_units:my_mlp.total_nodes]))
                 total_error += cross_entropy_error(target, probabilities)
 
                 for node in range(len(probabilities)):
