@@ -26,12 +26,17 @@ class MLP:
     ### FORWARD PASS FUNCTIONS ###
     def get_weighted_sum(self, index, activation_function):
         current_layer = self.nodes_array[index]
+        current_layer.output = activation_function(self.weighted_sum(index))
+        return current_layer
+
+    def weighted_sum(self, index):
+        current_layer = self.nodes_array[index]
         weighted_sum = current_layer.bias
         for weight in current_layer.weights_backward:
             weighted_sum += (self.nodes_array[weight.start_node].output * self.weights[weight.start_node][weight.end_node])
-        current_layer.output = activation_function(weighted_sum)
         current_layer.sum_of_weighted_inputs = weighted_sum
-        return current_layer
+        return weighted_sum
+
 
     ### UTILITY FUNCTIONS ###
     def delta_rule(self, delta_j, x_i):

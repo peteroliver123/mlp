@@ -59,6 +59,11 @@ def linear(z):
 def linear_derivative(z):
     return 1
 
+def softmax(z):
+    exp_values = np.exp(z - np.max(z))
+    probabilities = exp_values / np.sum(exp_values)
+    return probabilities
+
 def main():
     print("MLP Project Started!")
 
@@ -96,8 +101,8 @@ def main():
     num_inputs = 16
     num_hidden_units = 40
     num_outputs = 26
-    file_title = "results2/results_part3_200_40.dat"
-    file_title2 = "results2/tests_part3_200_40"
+    file_title = "results2/softmax.dat"
+    file_title2 = "results2/tests_softmax.dat"
     all_data = fill_examples_3()
     examples = all_data[:16000]
     test_data = all_data[16000:20000]
@@ -115,8 +120,10 @@ def main():
     my_mlp.verify_weight_init()
     my_mlp.weight_attaching()
     my_mlp.verify_weight_attaching()
-    train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2)
-    test_model(my_mlp, test_data, f_hidden, f_output, file_title2, num_epochs + 5)
+    train_model_using_soft_max_output(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, test_data, file_title2)
+    test_model_using_softmax(my_mlp, test_data, f_hidden, file_title2, num_epochs + 5)
+    #train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2)
+    #test_model(my_mlp, test_data, f_hidden, f_output, file_title2, num_epochs + 5)
 
 def train_model_using_soft_max_output(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, test_data, file_title2):
     ### True Start of Back Prop ###
@@ -137,13 +144,21 @@ def train_model_using_soft_max_output(my_mlp, num_epochs, file_title, f_hidden, 
                     # Forward pass
                     my_mlp.get_weighted_sum(j, f_hidden)
 
+                saved_weighted_sums = []
                 for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
                     # Forward pass
-                    output = my_mlp.get_weighted_sum(k, f_output)
-                    #print("The Result after example", ex, "epoch", epoch, "was", output.output)
-                    total_error += 0.5 * (target[k - my_mlp.num_input_units - my_mlp.num_hidden_units] - output.output)**2
-                    #Backward pass for output unit
-                    output.delta = (target[k - my_mlp.num_input_units - my_mlp.num_hidden_units] - output.output) * f_prime_output(output.output)
+                    weighted_sum = my_mlp.weighted_sum(k)
+                    saved_weighted_sums.append(weighted_sum)
+
+
+                #Backward pass for output unit
+                probabilities = np.array(softmax(np.array(saved_weighted_sums)))
+                total_error += -np.sum(np.array(target) * np.log(probabilities + 1e-12))
+                output_deltas = np.array(target) - probabilities
+                counter = 0
+                for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
+                    my_mlp.nodes_array[k].delta = output_deltas[counter]
+                    counter += 1
 
                 for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
                     #Backward pass for hidden unit
@@ -167,7 +182,7 @@ def train_model_using_soft_max_output(my_mlp, num_epochs, file_title, f_hidden, 
             file.flush()
             print("On Epoch", epoch)
             if (epoch + 1) % 15 == 0:
-                new_test_error = test_model(my_mlp, test_data, f_hidden, f_output, file_title2, epoch)
+                new_test_error = test_model_using_softmax(my_mlp, test_data, f_hidden, file_title2, epoch)
                 if new_test_error == 0:
                     print("No fails on test set for all 3 limits!")
                     print("Early stopping!")
@@ -181,7 +196,7 @@ def train_model_using_soft_max_output(my_mlp, num_epochs, file_title, f_hidden, 
             #    if epochs_without_improvement >= patience:
             #        print("Early stopping!")
             #        break
-            
+
 def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2):
     ### True Start of Back Prop ###
     best_test_error = float('inf')
@@ -245,6 +260,57 @@ def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_outp
             #    if epochs_without_improvement >= patience:
             #        print("Early stopping!")
             #        break
+
+def test_model_using_softmax(my_mlp, examples, f_hidden, file_title2, epoch):
+    ### TESTING with Exterior Examples ###
+    with open(file_title2, "a") as file:
+        print()
+        print("### TESTING ###")
+        total_error = 0.0
+        num_failed_lim_1 = 0
+        num_failed_lim_2 = 0
+        num_failed_lim_3 = 0
+        for ex in range(0, len(examples)):
+            result_string = "( "
+            for h in range(0, my_mlp.num_input_units):
+                my_mlp.nodes_array[h].output = examples[ex].input_of[h]
+                result_string = result_string + str(examples[ex].input_of[h]) + " "
+            result_string += ")"
+            target = examples[ex].target
+
+            for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
+                # Forward pass
+                my_mlp.get_weighted_sum(j, f_hidden)
+
+            saved_weighted_sums = []
+            for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
+                # Forward pass
+                weighted_sum = my_mlp.weighted_sum(k)
+                saved_weighted_sums.append(weighted_sum)
+
+            #Backward pass for output unit
+            probabilities = np.array(softmax(np.array(saved_weighted_sums)))
+            total_error += -np.sum(np.array(target) * np.log(probabilities + 1e-12))
+
+            for idx in range(len(probabilities)):
+                p = probabilities[idx]
+                target_value = target[idx]
+
+                if not math.isclose(p, target_value, abs_tol=Constants.LIMIT_ONE):
+                    num_failed_lim_1 += 1
+                    num_failed_lim_2 += 1
+                    num_failed_lim_3 += 1
+                elif not math.isclose(p, target_value, abs_tol=Constants.LIMIT_TWO):
+                    num_failed_lim_2 += 1
+                    num_failed_lim_3 += 1
+                elif not math.isclose(p, target_value, abs_tol=Constants.LIMIT_THREE):
+                    num_failed_lim_3 += 1
+        print("Error on Test Set: ", total_error / len(examples))
+        file.write(f"{epoch} {total_error / len(examples)} {num_failed_lim_1} {num_failed_lim_2} {num_failed_lim_3}\n")
+        file.flush()
+        if num_failed_lim_1 == 0 and num_failed_lim_2 == 0 and num_failed_lim_3 == 0:
+            return 0
+        return total_error / len(examples)
 
 
 def test_model(my_mlp, examples, f_hidden, f_output, file_title2, epoch):
