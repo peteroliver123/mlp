@@ -1,28 +1,29 @@
 import numpy as np
 from Weight import Weight
 from Node import Node
+from Constants import Constants
 
 class MLP:
-    LEARNING_RATE = 0.05
-    def __init__(self, num_input_units, num_hidden_units, num_output_units, examples):
+    def __init__(self, num_input_units, num_hidden_units, num_output_units, examples, test_data):
         self.num_input_units = num_input_units
         self.num_hidden_units = num_hidden_units
         self.num_output_units = num_output_units
         self.examples = examples
+        self.test_data = test_data
 
         # Calculated
         self.total_nodes = self.num_output_units + self.num_hidden_units + self.num_input_units
         self.num_examples = len(self.examples)
-        self.weights = np.random.uniform(-1, 1, size=(self.total_nodes, self.total_nodes))
+        self.weights = np.random.uniform(Constants.WEIGHTS_INIT_LOWER, Constants.WEIGHTS_INIT_HIGHER, size=(self.total_nodes, self.total_nodes))
         self.nodes_array = [Node(i) for i in range(0, self.total_nodes)]
         self.sum_of_weighted_inputs_array = [0 for _ in range(0, self.total_nodes)]
         self.outputs = [0 for _ in range(0, self.total_nodes)]
         self.deltas = [0 for _ in range(0, self.total_nodes)]
-        self.biases = [np.random.uniform(-0.1, 0.1) for _ in range(0, self.total_nodes)]
+        self.biases = [np.random.uniform(Constants.BIAS_INIT_LOWER, Constants.BIAS_INIT_HIGHER) for _ in range(0, self.total_nodes)]
 
     ### BACKWARD PASS & LEARNING FUNCTIONS ###
     def weight_update(self, index):
-        self.biases[index] += self.LEARNING_RATE * self.deltas[index]
+        self.biases[index] += Constants.LEARNING_RATE * self.deltas[index]
         for weight in self.nodes_array[index].weights_backward:
             self.weights[weight.start_node][weight.end_node] += self.delta_rule(self.deltas[index], self.outputs[weight.start_node])
 
@@ -38,8 +39,9 @@ class MLP:
         return weighted_sum
 
     ### UTILITY FUNCTIONS ###
-    def delta_rule(self, delta_j, x_i):
-        return self.LEARNING_RATE * delta_j * x_i
+    @staticmethod
+    def delta_rule(delta_j, x_i):
+        return Constants.LEARNING_RATE * delta_j * x_i
 
     ### SETUP FUNCTIONS ###
 

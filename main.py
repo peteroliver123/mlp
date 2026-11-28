@@ -76,84 +76,100 @@ def main():
 
     # MLP Setting
     # Q1
-    #num_inputs = 2
-    #num_hidden_units = 12
-    #num_outputs = 1
-    #file_title = "results2/results_q1.dat"
-    #file_title2 = "results2/results_test_q1.dat"
-    #examples = fill_examples_1()
-    #test_data = examples
-    #f_hidden = sigmoid
-    #f_prime_hidden = sigmoid_derivative
-    #f_output = sigmoid
-    #f_prime_output = sigmoid_derivative
-    #num_epochs = 20000
-
-    #Q3
-    num_inputs = 4
-    num_hidden_units = 6
+    # DEFINE MLP
+    num_inputs = 2
+    num_hidden_units = 12
     num_outputs = 1
-    file_title = "results2/results_q2.dat"
-    file_title2 = "results2/results_test_q2.dat"
-    all_data = fill_examples_2()
-    examples = all_data[:400]
-    test_data = all_data[400:500]
-    f_hidden = tanh
-    f_prime_hidden = tanh_derivative
-    f_output = linear
-    f_prime_output = linear_derivative
-    num_epochs = 3000
+    examples = fill_examples_1()
+    test_data = examples
+
+    # training parameters
+    num_epochs = 20000
+    file_title = "results2/results_q1.dat"
+    f_hidden = sigmoid
+    f_prime_hidden = sigmoid_derivative
+    f_output = sigmoid
+    f_prime_output = sigmoid_derivative
+    file_title2 = "results2/results_test_q1.dat"
     error_function = mse
     with_early_stopping = False
 
+    #Q3
+    # DEFINE MLP
+    #num_inputs = 4
+    #num_hidden_units = 6
+    #num_outputs = 1
+    #all_data = fill_examples_2()
+    #examples = all_data[:400]
+    #test_data = all_data[400:500]
+
+    # training parameters
+    #num_epochs = 2500
+    #file_title = "results2/results_q2.dat"
+    #f_hidden = tanh
+    #f_prime_hidden = tanh_derivative
+    #f_output = linear
+    #f_prime_output = linear_derivative
+    #file_title2 = "results2/results_test_q2.dat"
+    #error_function = mse
+    #with_early_stopping = False
+
     #Q5 - sigmoid
+    # DEFINE MLP
     #num_inputs = 16
     #num_hidden_units = 40
     #num_outputs = 26
-    #file_title = "results2/results_part3_200_40.dat"
-    #file_title2 = "results2/tests_part3_200_40"
     #all_data = fill_examples_3()
     #examples = all_data[:16000]
     #test_data = all_data[16000:20000]
+
+    # training parameters
+    #num_epochs = 200
+    #file_title = "results2/results_part3_200_40.dat"
     #f_hidden = tanh
     #f_prime_hidden = tanh_derivative
     #f_output = sigmoid
     #f_prime_output = sigmoid_derivative
-    #num_epochs = 200
+    #file_title2 = "results2/tests_part3_200_40"
+    #error_function = mse
+    #with_early_stopping = True
 
     #Q5 - softmax
     #num_inputs = 16
     #num_hidden_units = 40
     #num_outputs = 26
-    #file_title = "results2/softmax.dat"
-    #file_title2 = "results2/tests_softmax.dat"
     #all_data = fill_examples_3()
     #examples = all_data[:16000]
     #test_data = all_data[16000:20000]
+
+    #training parameters
+    #num_epochs = 200
+    #file_title = "results2/softmax.dat"
     #f_hidden = tanh
     #f_prime_hidden = tanh_derivative
     #f_output = sigmoid
     #f_prime_output = sigmoid_derivative
-    #num_epochs = 200
+    #file_title2 = "results2/tests_softmax.dat"
+    #error_function = softmax
+    #with_early_stopping = True
 
     with open(file_title2, "w"):
         close()
 
     ### MLP Setup ###
-    my_mlp = MLP(num_inputs, num_hidden_units, num_outputs, examples)
+    my_mlp = MLP(num_inputs, num_hidden_units, num_outputs, examples, test_data)
     my_mlp.verify_weight_init()
     my_mlp.weight_attaching()
     my_mlp.verify_weight_attaching()
-    train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2, error_function, with_early_stopping)
-    test_model(my_mlp, test_data, f_hidden, f_output, file_title2, num_epochs + 5, error_function)
+    train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, file_title2, error_function, with_early_stopping)
+    test_model(my_mlp, f_hidden, f_output, file_title2, num_epochs + 5, error_function)
 
-def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2, error_function, with_early_stopping):
+def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, file_title2, error_function, with_early_stopping):
     ### True Start of Back Prop ###
     best_test_error = float('inf')
-    patience = 3
     epochs_without_improvement = 0
     with open(file_title, "w") as file:
-        file.write("Epoch Average_Error\n")
+        file.write(Constants.TRAINING_DATA_FILE_HEADER)
         for epoch in range(0, num_epochs):
             random.shuffle(my_mlp.examples)
             total_error = 0
@@ -205,9 +221,9 @@ def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_outp
             file.flush()
             print("On Epoch", epoch)
             if (epoch + 1) % 15 == 0:
-                new_test_error = test_model(my_mlp, test_data, f_hidden, f_output, file_title2, epoch, error_function)
+                new_test_error = test_model(my_mlp, f_hidden, f_output, file_title2, epoch, error_function)
                 if new_test_error == 0:
-                    print("No fails on test set for all 3 limits!")
+                    print(Constants.SUCCESS_EARLY_STOP_MESSAGE)
                     break
                 if with_early_stopping:
                     if new_test_error < best_test_error:
@@ -216,11 +232,11 @@ def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_outp
                     else:
                         epochs_without_improvement += 1
 
-                    if epochs_without_improvement >= patience:
-                        print("Early stopping!")
+                    if epochs_without_improvement >= Constants.MODEL_PATIENCE:
+                        print(Constants.FAIL_EARLY_STOP_MESSAGE)
                         break
 
-def test_model(my_mlp, examples, f_hidden, f_output, file_title2, epoch, error_function):
+def test_model(my_mlp, f_hidden, f_output, file_title2, epoch, error_function):
     ### TESTING with Exterior Examples ###
     with open(file_title2, "a") as file:
         print()
@@ -229,6 +245,7 @@ def test_model(my_mlp, examples, f_hidden, f_output, file_title2, epoch, error_f
         num_failed_lim_1 = 0
         num_failed_lim_2 = 0
         num_failed_lim_3 = 0
+        examples = my_mlp.test_data
         for ex in range(0, len(examples)):
             result_string = "( "
             for h in range(0, my_mlp.num_input_units):
