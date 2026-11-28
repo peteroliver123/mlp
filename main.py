@@ -60,9 +60,16 @@ def linear_derivative(z):
     return 1
 
 def softmax(z):
-    exp_values = np.exp(z - np.max(z))
+    np_safe_z = np.array(z)
+    exp_values = np.exp(np_safe_z - np.max(np_safe_z))
     probabilities = exp_values / np.sum(exp_values)
     return probabilities
+
+def mse(target, index, my_mlp):
+    return 0.5 * (target - my_mlp.outputs[index])**2
+
+def cross_entropy_error(target, probabilities):
+    return -np.sum(np.array(target) * np.log(probabilities + 1e-12))
 
 def main():
     print("MLP Project Started!")
@@ -83,34 +90,51 @@ def main():
     #num_epochs = 20000
 
     #Q3
-    #num_inputs = 4
-    #num_hidden_units = 6
-    #num_outputs = 1
-    #file_title = "results2/results_q2.dat"
-    #file_title2 = "results2/results_test_q2.dat"
-    #all_data = fill_examples_2()
-    #examples = all_data[:400]
-    #test_data = all_data[400:500]
-    #f_hidden = tanh
-    #f_prime_hidden = tanh_derivative
-    #f_output = linear
-    #f_prime_output = linear_derivative
-    #num_epochs = 2500
-
-    #Q5
-    num_inputs = 16
-    num_hidden_units = 40
-    num_outputs = 26
-    file_title = "results2/softmax.dat"
-    file_title2 = "results2/tests_softmax.dat"
-    all_data = fill_examples_3()
-    examples = all_data[:16000]
-    test_data = all_data[16000:20000]
+    num_inputs = 4
+    num_hidden_units = 6
+    num_outputs = 1
+    file_title = "results2/results_q2.dat"
+    file_title2 = "results2/results_test_q2.dat"
+    all_data = fill_examples_2()
+    examples = all_data[:400]
+    test_data = all_data[400:500]
     f_hidden = tanh
     f_prime_hidden = tanh_derivative
-    f_output = sigmoid
-    f_prime_output = sigmoid_derivative
-    num_epochs = 200
+    f_output = linear
+    f_prime_output = linear_derivative
+    num_epochs = 3000
+    error_function = mse
+    with_early_stopping = False
+
+    #Q5 - sigmoid
+    #num_inputs = 16
+    #num_hidden_units = 40
+    #num_outputs = 26
+    #file_title = "results2/results_part3_200_40.dat"
+    #file_title2 = "results2/tests_part3_200_40"
+    #all_data = fill_examples_3()
+    #examples = all_data[:16000]
+    #test_data = all_data[16000:20000]
+    #f_hidden = tanh
+    #f_prime_hidden = tanh_derivative
+    #f_output = sigmoid
+    #f_prime_output = sigmoid_derivative
+    #num_epochs = 200
+
+    #Q5 - softmax
+    #num_inputs = 16
+    #num_hidden_units = 40
+    #num_outputs = 26
+    #file_title = "results2/softmax.dat"
+    #file_title2 = "results2/tests_softmax.dat"
+    #all_data = fill_examples_3()
+    #examples = all_data[:16000]
+    #test_data = all_data[16000:20000]
+    #f_hidden = tanh
+    #f_prime_hidden = tanh_derivative
+    #f_output = sigmoid
+    #f_prime_output = sigmoid_derivative
+    #num_epochs = 200
 
     with open(file_title2, "w"):
         close()
@@ -120,12 +144,10 @@ def main():
     my_mlp.verify_weight_init()
     my_mlp.weight_attaching()
     my_mlp.verify_weight_attaching()
-    train_model_using_soft_max_output(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, test_data, file_title2)
-    test_model_using_softmax(my_mlp, test_data, f_hidden, file_title2, num_epochs + 5)
-    #train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2)
-    #test_model(my_mlp, test_data, f_hidden, f_output, file_title2, num_epochs + 5)
+    train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2, error_function, with_early_stopping)
+    test_model(my_mlp, test_data, f_hidden, f_output, file_title2, num_epochs + 5, error_function)
 
-def train_model_using_soft_max_output(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, test_data, file_title2):
+def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2, error_function, with_early_stopping):
     ### True Start of Back Prop ###
     best_test_error = float('inf')
     patience = 3
@@ -137,131 +159,68 @@ def train_model_using_soft_max_output(my_mlp, num_epochs, file_title, f_hidden, 
             total_error = 0
             for ex in range(0, my_mlp.num_examples):
                 for h in range(0, my_mlp.num_input_units):
-                    my_mlp.nodes_array[h].output = my_mlp.examples[ex].input_of[h]
+                    my_mlp.outputs[h] = my_mlp.examples[ex].input_of[h]
                 target = my_mlp.examples[ex].target
 
                 for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
                     # Forward pass
-                    my_mlp.get_weighted_sum(j, f_hidden)
+                    my_mlp.get_output(j, my_mlp.get_weighted_sum(j), f_hidden)
 
-                saved_weighted_sums = []
                 for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
                     # Forward pass
-                    weighted_sum = my_mlp.weighted_sum(k)
-                    saved_weighted_sums.append(weighted_sum)
+                    weighted_sum = my_mlp.get_weighted_sum(k)
+                    if error_function == mse:
+                        target_value = target[k - my_mlp.num_input_units - my_mlp.num_hidden_units]
+                        my_mlp.get_output(k, weighted_sum, f_output)
+                        total_error += mse(target_value, k, my_mlp)
+                        my_mlp.deltas[k] = (target_value - my_mlp.outputs[k]) * f_prime_output(my_mlp.outputs[k])
 
+                if error_function == cross_entropy_error:
+                    probabilities = np.array(f_output(my_mlp.sum_of_weighted_inputs_array))
+                    total_error += cross_entropy_error(target, probabilities)
+                    output_deltas = np.array(target) - probabilities
 
-                #Backward pass for output unit
-                probabilities = np.array(softmax(np.array(saved_weighted_sums)))
-                total_error += -np.sum(np.array(target) * np.log(probabilities + 1e-12))
-                output_deltas = np.array(target) - probabilities
-                counter = 0
-                for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
-                    my_mlp.nodes_array[k].delta = output_deltas[counter]
-                    counter += 1
+                    # Save array of calculated deltas
+                    counter = 0
+                    for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
+                        my_mlp.deltas[k] = output_deltas[counter]
+                        counter += 1
 
                 for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
                     #Backward pass for hidden unit
                     hidden = my_mlp.nodes_array[j]
                     summer = 0
                     for weight in hidden.weights_forward:
-                        next_node = my_mlp.nodes_array[weight.end_node]
-                        summer += (next_node.delta * my_mlp.weights[weight.start_node][weight.end_node])
-                    hidden.delta = summer * f_prime_hidden(hidden.output)
+                        summer += (my_mlp.deltas[weight.end_node] * my_mlp.weights[weight.start_node][weight.end_node])
+                    my_mlp.deltas[j] = summer * f_prime_hidden(my_mlp.outputs[j])
 
                 for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
-                    output = my_mlp.nodes_array[k]
-                    my_mlp.weight_update(output)
+                    my_mlp.weight_update(k)
 
                 for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
-                    hidden = my_mlp.nodes_array[j]
-                    my_mlp.weight_update(hidden)
+                    my_mlp.weight_update(j)
 
             average_error = total_error / my_mlp.num_examples
             file.write(f"{epoch} {average_error}\n")
             file.flush()
             print("On Epoch", epoch)
             if (epoch + 1) % 15 == 0:
-                new_test_error = test_model_using_softmax(my_mlp, test_data, f_hidden, file_title2, epoch)
+                new_test_error = test_model(my_mlp, test_data, f_hidden, f_output, file_title2, epoch, error_function)
                 if new_test_error == 0:
                     print("No fails on test set for all 3 limits!")
-                    print("Early stopping!")
                     break
-            #    if new_test_error < best_test_error:
-            #        best_test_error = new_test_error
-            #        epochs_without_improvement = 0
-            #    else:
-            #        epochs_without_improvement += 1
+                if with_early_stopping:
+                    if new_test_error < best_test_error:
+                        best_test_error = new_test_error
+                        epochs_without_improvement = 0
+                    else:
+                        epochs_without_improvement += 1
 
-            #    if epochs_without_improvement >= patience:
-            #        print("Early stopping!")
-            #        break
+                    if epochs_without_improvement >= patience:
+                        print("Early stopping!")
+                        break
 
-def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_output, f_prime_output, test_data, file_title2):
-    ### True Start of Back Prop ###
-    best_test_error = float('inf')
-    patience = 3
-    epochs_without_improvement = 0
-    with open(file_title, "w") as file:
-        file.write("Epoch Average_Error\n")
-        for epoch in range(0, num_epochs):
-            random.shuffle(my_mlp.examples)
-            total_error = 0
-            for ex in range(0, my_mlp.num_examples):
-                for h in range(0, my_mlp.num_input_units):
-                    my_mlp.nodes_array[h].output = my_mlp.examples[ex].input_of[h]
-                target = my_mlp.examples[ex].target
-
-                for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
-                    # Forward pass
-                    my_mlp.get_weighted_sum(j, f_hidden)
-
-                for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
-                    # Forward pass
-                    output = my_mlp.get_weighted_sum(k, f_output)
-                    #print("The Result after example", ex, "epoch", epoch, "was", output.output)
-                    total_error += 0.5 * (target[k - my_mlp.num_input_units - my_mlp.num_hidden_units] - output.output)**2
-                    #Backward pass for output unit
-                    output.delta = (target[k - my_mlp.num_input_units - my_mlp.num_hidden_units] - output.output) * f_prime_output(output.output)
-
-                for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
-                    #Backward pass for hidden unit
-                    hidden = my_mlp.nodes_array[j]
-                    summer = 0
-                    for weight in hidden.weights_forward:
-                        next_node = my_mlp.nodes_array[weight.end_node]
-                        summer += (next_node.delta * my_mlp.weights[weight.start_node][weight.end_node])
-                    hidden.delta = summer * f_prime_hidden(hidden.output)
-
-                for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
-                    output = my_mlp.nodes_array[k]
-                    my_mlp.weight_update(output)
-
-                for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
-                    hidden = my_mlp.nodes_array[j]
-                    my_mlp.weight_update(hidden)
-
-            average_error = total_error / my_mlp.num_examples
-            file.write(f"{epoch} {average_error}\n")
-            file.flush()
-            print("On Epoch", epoch)
-            if (epoch + 1) % 15 == 0:
-                new_test_error = test_model(my_mlp, test_data, f_hidden, f_output, file_title2, epoch)
-                if new_test_error == 0:
-                    print("No fails on test set for all 3 limits!")
-                    print("Early stopping!")
-                    break
-            #    if new_test_error < best_test_error:
-            #        best_test_error = new_test_error
-            #        epochs_without_improvement = 0
-            #    else:
-            #        epochs_without_improvement += 1
-
-            #    if epochs_without_improvement >= patience:
-            #        print("Early stopping!")
-            #        break
-
-def test_model_using_softmax(my_mlp, examples, f_hidden, file_title2, epoch):
+def test_model(my_mlp, examples, f_hidden, f_output, file_title2, epoch, error_function):
     ### TESTING with Exterior Examples ###
     with open(file_title2, "a") as file:
         print()
@@ -273,82 +232,49 @@ def test_model_using_softmax(my_mlp, examples, f_hidden, file_title2, epoch):
         for ex in range(0, len(examples)):
             result_string = "( "
             for h in range(0, my_mlp.num_input_units):
-                my_mlp.nodes_array[h].output = examples[ex].input_of[h]
+                my_mlp.outputs[h] = examples[ex].input_of[h]
                 result_string = result_string + str(examples[ex].input_of[h]) + " "
             result_string += ")"
             target = examples[ex].target
 
             for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
                 # Forward pass
-                my_mlp.get_weighted_sum(j, f_hidden)
-
-            saved_weighted_sums = []
-            for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
-                # Forward pass
-                weighted_sum = my_mlp.weighted_sum(k)
-                saved_weighted_sums.append(weighted_sum)
-
-            #Backward pass for output unit
-            probabilities = np.array(softmax(np.array(saved_weighted_sums)))
-            total_error += -np.sum(np.array(target) * np.log(probabilities + 1e-12))
-
-            for idx in range(len(probabilities)):
-                p = probabilities[idx]
-                target_value = target[idx]
-
-                if not math.isclose(p, target_value, abs_tol=Constants.LIMIT_ONE):
-                    num_failed_lim_1 += 1
-                    num_failed_lim_2 += 1
-                    num_failed_lim_3 += 1
-                elif not math.isclose(p, target_value, abs_tol=Constants.LIMIT_TWO):
-                    num_failed_lim_2 += 1
-                    num_failed_lim_3 += 1
-                elif not math.isclose(p, target_value, abs_tol=Constants.LIMIT_THREE):
-                    num_failed_lim_3 += 1
-        print("Error on Test Set: ", total_error / len(examples))
-        file.write(f"{epoch} {total_error / len(examples)} {num_failed_lim_1} {num_failed_lim_2} {num_failed_lim_3}\n")
-        file.flush()
-        if num_failed_lim_1 == 0 and num_failed_lim_2 == 0 and num_failed_lim_3 == 0:
-            return 0
-        return total_error / len(examples)
-
-
-def test_model(my_mlp, examples, f_hidden, f_output, file_title2, epoch):
-    ### TESTING with Exterior Examples ###
-    with open(file_title2, "a") as file:
-        print()
-        print("### TESTING ###")
-        total_error = 0.0
-        num_failed_lim_1 = 0
-        num_failed_lim_2 = 0
-        num_failed_lim_3 = 0
-        for ex in range(0, len(examples)):
-            result_string = "( "
-            for h in range(0, my_mlp.num_input_units):
-                my_mlp.nodes_array[h].output = examples[ex].input_of[h]
-                result_string = result_string + str(examples[ex].input_of[h]) + " "
-            result_string += ")"
-            target = examples[ex].target
-
-            for j in range(my_mlp.num_input_units, my_mlp.num_input_units + my_mlp.num_hidden_units):
-                # Forward pass
-                my_mlp.get_weighted_sum(j, f_hidden)
+                my_mlp.get_output(j, my_mlp.get_weighted_sum(j), f_hidden)
 
             for k in range(my_mlp.num_input_units + my_mlp.num_hidden_units, my_mlp.total_nodes):
                 # Forward pass
-                target_value = target[k - my_mlp.num_input_units - my_mlp.num_hidden_units]
-                output = my_mlp.get_weighted_sum(k, f_output)
-                total_error += 0.5 * (target_value - output.output)**2
+                weighted_sum = my_mlp.get_weighted_sum(k)
+                if error_function == mse:
+                    target_value = target[k - my_mlp.num_input_units - my_mlp.num_hidden_units]
+                    my_mlp.get_output(k, weighted_sum, f_output)
+                    total_error += mse(target_value, k, my_mlp)
 
-                if not math.isclose(output.output, target_value, abs_tol= Constants.LIMIT_ONE):
-                    num_failed_lim_1 += 1
-                    num_failed_lim_2 += 1
-                    num_failed_lim_3 += 1
-                elif not math.isclose(output.output, target_value, abs_tol= Constants.LIMIT_TWO):
-                    num_failed_lim_2 += 1
-                    num_failed_lim_3 += 1
-                elif not math.isclose(output.output, target_value, abs_tol= Constants.LIMIT_THREE):
-                    num_failed_lim_3 += 1
+                    if not math.isclose(my_mlp.outputs[k], target_value, abs_tol=Constants.LIMIT_ONE):
+                        num_failed_lim_1 += 1
+                        num_failed_lim_2 += 1
+                        num_failed_lim_3 += 1
+                    elif not math.isclose(my_mlp.outputs[k], target_value, abs_tol=Constants.LIMIT_TWO):
+                        num_failed_lim_2 += 1
+                        num_failed_lim_3 += 1
+                    elif not math.isclose(my_mlp.outputs[k], target_value, abs_tol=Constants.LIMIT_THREE):
+                        num_failed_lim_3 += 1
+            if error_function == cross_entropy_error:
+                probabilities = np.array(f_output(my_mlp.sum_of_weighted_inputs_array))
+                total_error += cross_entropy_error(target, probabilities)
+
+                for node in range(len(probabilities)):
+                    p = probabilities[node]
+                    target_value = target[node]
+                    if not math.isclose(p, target_value, abs_tol=Constants.LIMIT_ONE):
+                        num_failed_lim_1 += 1
+                        num_failed_lim_2 += 1
+                        num_failed_lim_3 += 1
+                    elif not math.isclose(p, target_value, abs_tol=Constants.LIMIT_TWO):
+                        num_failed_lim_2 += 1
+                        num_failed_lim_3 += 1
+                    elif not math.isclose(p, target_value, abs_tol=Constants.LIMIT_THREE):
+                        num_failed_lim_3 += 1
+
         print("Error on Test Set: ", total_error / len(examples))
         file.write(f"{epoch} {total_error / len(examples)} {num_failed_lim_1} {num_failed_lim_2} {num_failed_lim_3}\n")
         file.flush()

@@ -15,28 +15,27 @@ class MLP:
         self.num_examples = len(self.examples)
         self.weights = np.random.uniform(-1, 1, size=(self.total_nodes, self.total_nodes))
         self.nodes_array = [Node(i) for i in range(0, self.total_nodes)]
+        self.sum_of_weighted_inputs_array = [0 for _ in range(0, self.total_nodes)]
+        self.outputs = [0 for _ in range(0, self.total_nodes)]
+        self.deltas = [0 for _ in range(0, self.total_nodes)]
+        self.biases = [np.random.uniform(-0.1, 0.1) for _ in range(0, self.total_nodes)]
 
     ### BACKWARD PASS & LEARNING FUNCTIONS ###
-    def weight_update(self, current_layer):
-        current_layer.bias += self.LEARNING_RATE * current_layer.delta
-        for weight in current_layer.weights_backward:
-            input_node = self.nodes_array[weight.start_node]
-            self.weights[weight.start_node][weight.end_node] += self.delta_rule(current_layer.delta, input_node.output)
+    def weight_update(self, index):
+        self.biases[index] += self.LEARNING_RATE * self.deltas[index]
+        for weight in self.nodes_array[index].weights_backward:
+            self.weights[weight.start_node][weight.end_node] += self.delta_rule(self.deltas[index], self.outputs[weight.start_node])
 
     ### FORWARD PASS FUNCTIONS ###
-    def get_weighted_sum(self, index, activation_function):
-        current_layer = self.nodes_array[index]
-        current_layer.output = activation_function(self.weighted_sum(index))
-        return current_layer
+    def get_output(self, index, weighted_sum, activation_function):
+        self.outputs[index] = activation_function(weighted_sum)
 
-    def weighted_sum(self, index):
-        current_layer = self.nodes_array[index]
-        weighted_sum = current_layer.bias
-        for weight in current_layer.weights_backward:
-            weighted_sum += (self.nodes_array[weight.start_node].output * self.weights[weight.start_node][weight.end_node])
-        current_layer.sum_of_weighted_inputs = weighted_sum
+    def get_weighted_sum(self, index):
+        weighted_sum = self.biases[index]
+        for weight in self.nodes_array[index].weights_backward:
+            weighted_sum += (self.outputs[weight.start_node] * self.weights[weight.start_node][weight.end_node])
+        self.sum_of_weighted_inputs_array[index] = weighted_sum
         return weighted_sum
-
 
     ### UTILITY FUNCTIONS ###
     def delta_rule(self, delta_j, x_i):
