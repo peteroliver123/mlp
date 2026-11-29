@@ -222,10 +222,10 @@ def train_model(my_mlp, num_epochs, file_title, f_hidden, f_prime_hidden, f_outp
             print("On Epoch", epoch)
             if (epoch + 1) % 15 == 0:
                 new_test_error = test_model(my_mlp, f_hidden, f_output, file_title2, epoch, error_function)
-                if new_test_error == 0:
-                    print(Constants.SUCCESS_EARLY_STOP_MESSAGE)
-                    break
                 if with_early_stopping:
+                    if new_test_error == 0:
+                        print(Constants.SUCCESS_EARLY_STOP_MESSAGE)
+                        break
                     if new_test_error < best_test_error:
                         best_test_error = new_test_error
                         epochs_without_improvement = 0
