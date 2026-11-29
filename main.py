@@ -147,10 +147,10 @@ def main():
     #file_title = "results/results_q3_softmax.dat"
     #f_hidden = tanh
     #f_prime_hidden = tanh_derivative
-    #f_output = sigmoid
-    #f_prime_output = sigmoid_derivative
+    #f_output = softmax
+    #f_prime_output = None
     #file_title2 = "results/results_test_q3_softmax.dat"
-    #error_function = softmax
+    #error_function = cross_entropy_error
     #with_early_stopping = True
 
     with open(file_title2, "w"):
